@@ -10,27 +10,41 @@ import asyncio
 load_dotenv()
 BOT_TOKEN = os.getenv("TG_API")
 LLM_API_KEY = os.getenv("GEMINI_API_KEY")
-LLM_MODEL = os.getenv("LLM_MODEL") 
+LLM_MODEL = os.getenv("LLM_MODEL")
 
 llm_client = OpenAIChatCompletionClient(
     model=LLM_MODEL,
     api_key=LLM_API_KEY,
-    model_info=ModelInfo(structured_output=True, vision=False, function_calling=True, json_output=True, family="gemini")
+    model_info=ModelInfo(structured_output=True, vision=False, 
+                         function_calling=True, json_output=True, family="gemini")
 )
 
 chat_contexts = {}
 
 class QuizMasterAgent:
+    """
+    Агент, который генерирует вопросы викторины и проверяет ответы.
+    """
     def __init__(self, llm_client):
         self.client = llm_client
         self.used_questions = set()
 
     async def generate_question(self, message=None):
+        """
+        Генерирует новый вопрос викторины.
+
+        Принимает необязательный параметр message 
+        для отправки промежуточного уведомления в Telegram.
+        Проверяет, чтобы вопрос не повторялся.
+        """
         if message:
             await message.reply_text("🤔 Мяв, генерируется вопрос...")
         prompt = [
             UserMessage(
-                content="Think of a short quiz question with 4 answer options A), B), C), D) and indicate the correct answer separated by |, for example: Question? A) ... B) ... C) ... D) ... | B. Don't repeat questions. Write in Russian.",
+                content="Think of a short quiz question with 4 answer options A), B), C), D) "
+                "and indicate the correct answer separated by |, " \
+                "for example: Question? A) ... B) ... C) ... D) ... | B. " \
+                "Don't repeat questions. Write in Russian.",
                 source="system"
             )
         ]
@@ -44,6 +58,13 @@ class QuizMasterAgent:
         return question_text
 
     async def check_answer(self, user_answer, correct_answer, message=None):
+        """
+        Генерирует новый вопрос викторины.
+
+        Принимает необязательный параметр message 
+        для отправки промежуточного уведомления в Telegram.
+        Проверяет, чтобы вопрос не повторялся.
+        """
         if message:
             await message.reply_text("⌛ Проверяем правильность ответа, мрр...")
         is_correct = user_answer.strip().lower() == correct_answer.strip().lower()
@@ -51,10 +72,22 @@ class QuizMasterAgent:
         return is_correct
 
 class StoryAgent:
+    """
+    Агент, который создаёт забавные истории или факты на основе вопроса и ответа пользователя.
+    """
     def __init__(self, llm_client):
         self.client = llm_client
 
     async def generate_story(self, question, user_answer, correct, message=None):
+        """
+        Генерирует короткую забавную историю или факт.
+
+        Параметры:
+        - question: текст вопроса
+        - user_answer: ответ пользователя
+        - correct: результат проверки (True/False)
+        - message: необязательный объект сообщения для отправки уведомления в Telegram
+        """
         if message:
             await message.reply_text("✍ Мяу, создаём забавную историю...")
         prompt_text = f"Make a short funny story or fact about the question: '{question}', user replied: '{user_answer}', correctness: {correct}, add meow at the end of the message"
@@ -65,6 +98,11 @@ class StoryAgent:
         return story_text
 
 async def start(update: Update):
+    """
+    Обработчик команды /start.
+
+    Создаёт контекст для пользователя и предлагает начать викторину.
+    """
     chat_id = update.message.chat_id
     chat_contexts[chat_id] = {
         "quiz_agent": QuizMasterAgent(llm_client),
@@ -74,9 +112,15 @@ async def start(update: Update):
     }
     keyboard = [[InlineKeyboardButton("Начать викторину", callback_data="start_quiz")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("👋 Привет! Готов сыграть в викторину, мурр?", reply_markup=reply_markup)
+    await update.message.reply_text("👋 Привет! Готов сыграть в викторину, мурр?", 
+                                    reply_markup=reply_markup)
 
 async def start_quiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Callback-обработчик кнопки "Начать викторину".
+
+    Извлекает контекст пользователя и запускает генерацию нового вопроса.
+    """
     query = update.callback_query
     chat_id = query.message.chat_id
     agents = chat_contexts.get(chat_id)
@@ -84,6 +128,15 @@ async def start_quiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await send_question(chat_id, context, agents, query.message)
 
 async def send_question(chat_id, context, agents, message):
+    """
+    Отправляет пользователю вопрос викторины с вариантами ответов.
+
+    Параметры:
+    - chat_id: идентификатор чата
+    - context: контекст Telegram
+    - agents: словарь с агентами и текущим вопросом
+    - message: объект сообщения для отправки уведомлений о процессе
+    """
 
     await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
     await asyncio.sleep(1)
@@ -106,9 +159,17 @@ async def send_question(chat_id, context, agents, message):
     keyboard = [options[i:i+2] for i in range(0, len(options), 2)]
     reply_markup = InlineKeyboardMarkup(keyboard)
 
-    await context.bot.send_message(chat_id=chat_id, text=f"**Вопрос:**\n{question_text}", parse_mode="Markdown", reply_markup=reply_markup)
+    await context.bot.send_message(chat_id=chat_id,
+                                   text=f"**Вопрос:**\n{question_text}",
+                                   parse_mode="Markdown", reply_markup=reply_markup)
 
 async def handle_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Обрабатывает выбор ответа пользователем.
+
+    Проверяет правильность ответа, генерирует забавную историю и отправляет результат пользователю.
+    Предлагает перейти к следующему вопросу.
+    """
     query = update.callback_query
     chat_id = query.message.chat_id
     user_answer = query.data.replace("answer_", "")
@@ -123,7 +184,8 @@ async def handle_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await asyncio.sleep(1)
 
     is_correct = await agents["quiz_agent"].check_answer(user_answer, correct_answer, query.message)
-    story = await agents["story_agent"].generate_story(agents["current_question"], user_answer, is_correct, query.message)
+    story = await agents["story_agent"].generate_story(agents["current_question"],
+                                                       user_answer, is_correct, query.message)
 
     reply = f"{'✅ Верно, мяу!' if is_correct else '❌ Фрр, неверно!'}\n{story}"
     await query.message.reply_text(reply)
