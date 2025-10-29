@@ -1,0 +1,15 @@
+[project]
+name = "lab2"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "autogen>=0.10.0",
+    "autogen-ext>=0.7.5",
+    "openai>=2.6.1",
+    "pyautogen[gemini]>=0.10.0",
+    "python-telegram-bot>=22.5",
+    "tavily>=1.0.0",
+    "telegram>=0.0.1",
+]
