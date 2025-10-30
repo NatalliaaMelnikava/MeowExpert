@@ -97,7 +97,7 @@ class StoryAgent:
         print(f"[StoryAgent] Сгенерирована история/факт: {story_text}")
         return story_text
 
-async def start(update: Update):
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Обработчик команды /start.
 
