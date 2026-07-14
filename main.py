@@ -90,7 +90,7 @@ class StoryAgent:
         """
         if message:
             await message.reply_text("✍ Мяу, создаём забавную историю...")
-        prompt_text = f"Make a short funny story or fact about the question: '{question}', user replied: '{user_answer}', correctness: {correct}, add meow at the end of the message"
+        prompt_text = f"Make a short funny story or fact about the question: '{question}', user replied: '{user_answer}', correctness: {correct}, add meow at the end of the message and write in Russian."
         prompt = [UserMessage(content=prompt_text, source="system")]
         response = await self.client.create(prompt)
         story_text = response.content if hasattr(response, 'content') else ""
